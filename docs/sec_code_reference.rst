@@ -27,6 +27,16 @@ pass an ``n``-dimensional input, the output array keeps that same
     :members:
     :inherited-members:
 
+.. autoclass:: nrefocus.RefocusCupy
+    :members:
+    :inherited-members:
+
+
+Autofocusing Stacks (CPU and GPU)
+---------------------------------
+
+.. autofunction:: nrefocus.autofocus_stack
+
 
 
 Metrics
@@ -57,6 +67,3 @@ Refocusing
 Autofocusing
 ------------
 .. autofunction:: nrefocus.autofocus
-
-.. autofunction:: nrefocus.autofocus_stack
-

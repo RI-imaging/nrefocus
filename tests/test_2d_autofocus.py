@@ -2,6 +2,7 @@
 import sys
 import numpy as np
 import pytest
+import re
 
 import nrefocus
 from nrefocus.roi_handling import ROIValueError
@@ -312,3 +313,23 @@ def test_2d_autofocus_cell_roi_fail(cell_field):
                          minimizer="lmfit",
                          interval=(-5e-6, 5e-6),
                          roi=roi_4)
+
+
+def test_2d_autofocus_bad_ndim(cell_field):
+    """Basic check of the dimensionality before autofocus"""
+    cell_field_stack = np.stack((cell_field, cell_field, cell_field), axis=0)
+
+    rf = nrefocus.iface.RefocusNumpy(field=cell_field_stack,
+                                     wavelength=647e-9,
+                                     pixel_size=0.139e-6,
+                                     kernel="helmholtz")
+
+    msg = ("This autofocus method does not work with field stacks of "
+           "greater than 2D. Got 3D field with shape (3, 224, 224). "
+           "If you want to autofocus a "
+           "stack of fields, use the `nrefocus.autofocus_stack` "
+           "function.")
+
+    with pytest.raises(ValueError, match=re.escape(msg)):
+        _ = rf.autofocus(metric="average gradient", minimizer="lmfit",
+                         interval=(-5e-6, 5e-6), ret_field=True)

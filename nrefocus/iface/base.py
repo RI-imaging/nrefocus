@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 import warnings
 import numexpr as ne
+import numbers
 
 from .._ndarray_backend import xp, NDArrayBackendWarning
 from .. import metrics
@@ -87,7 +88,9 @@ class Refocus(ABC):
             # field is assumed to be in fftshifted convention (DC at centre).
             # ifftshift moves DC back to (0, 0) so fft_origin is in the same
             # unshifted layout that fftfreq-based kernels expect.
-            self.fft_origin = xp.fft.ifftshift(field)
+            # Only shift the Fourier axes, never the stack axis of (..., y, x)
+            axes = (-2, -1) if len(field.shape) >= 2 else None
+            self.fft_origin = xp.fft.ifftshift(field, axes=axes)
 
     @property
     def shape(self):
@@ -171,8 +174,13 @@ class Refocus(ABC):
             - "med gradient" : median gradient metric of amplitude
         minimizer: str
             - "legacy": custom nrefocus minimizer
+            - "legacy_cupy": batched legacy-style minimizer for the CuPy
+              backend
             - "lmfit": lmfit-based minimizer (uses :func:`lmfit.minimize
-              <lmfit.minimizer.minimize>`)
+              <lmfit.minimizer.minimize>`); with CuPy, the optimizer runs on
+              the CPU and each scalar metric evaluation runs on the GPU.
+            - "lmfit_cupy": CuPy-native one-parameter LM refinement for the
+              registered metrics (the spectrum metric does not support ROI).
         roi: list or tuple or slice or ndarray
             Region of interest for which the metric will be minimized.
             The axes below use the numpy indexing order.
@@ -207,6 +215,14 @@ class Refocus(ABC):
             via `minimizer_kwargs` (depends on minimizer)
 
         """
+        # inform the user if the data is the wrong shape
+        if self.fft_origin.ndim > 2:
+            raise ValueError(
+                f"This autofocus method does not work with field stacks of "
+                f"greater than 2D. Got {self.fft_origin.ndim}D field with "
+                f"shape {self.fft_origin.shape}. If you want to autofocus a "
+                f"stack of fields, use the `nrefocus.autofocus_stack` "
+                f"function.")
         if minimizer_kwargs is None:
             minimizer_kwargs = {}
 
@@ -257,7 +273,7 @@ class Refocus(ABC):
 
         elif self.kernel == "fresnel":
             if xp.is_cupy():
-                fstemp = xp.exp(-1j * d * (kx**2 + ky**2) / (2 * km))
+                fstemp = xp.exp(-1j * d * (kx ** 2 + ky ** 2) / (2 * km))
             else:
                 # unnormalized: exp(i*d*(km-(kx²+ky²)/(2*km))
                 fstemp = ne.evaluate(
@@ -267,12 +283,24 @@ class Refocus(ABC):
             raise KeyError(f"Unknown propagation kernel: '{self.kernel}'")
         return fstemp
 
-    def get_kernel(self, distance):
+    def get_kernel(self, distance: float | xp.ndarray):
         """Return the current kernel
 
-        Ther kernel type `self.kernel` is used
+        The kernel type `self.kernel` is used
         (see :func:`Refocus.__init__`)
+
+        Returns
+        -------
+        A scalar distance returns a spatial kernel. A one-dimensional array of
+        distances returns kernels with shape ``(n_distances, y, x)`` for
+        batched propagation.
+
         """
+        if not isinstance(distance, numbers.Real) and getattr(
+                distance, "ndim", None) not in (0, 1):
+            raise ValueError("'distance' must be either a scalar "
+                             "(float, int, or 0D array) or a 1D array.")
+
         nm = self.medium_index
         res = self.wavelength / self.pixel_size
         d = (distance - self.distance) / self.pixel_size
@@ -285,6 +313,12 @@ class Refocus(ABC):
         nx = self.fft_origin.shape[-1]
         kx = (xp.fft.fftfreq(nx) * twopi).reshape(1, -1)
         ky = (xp.fft.fftfreq(ny) * twopi).reshape(-1, 1)
+        # A vector of distances adds a leading batch axis, allowing a
+        # minimizer to propagate many candidate planes in one FFT call.
+        if getattr(d, "ndim", 0):
+            d = d.reshape((-1, 1, 1))
+            kx = kx.reshape((1, 1, -1))
+            ky = ky.reshape((1, -1, 1))
         fstemp = self._evaluate_kernel(kx, ky, km, d)
         return fstemp
 

@@ -29,13 +29,8 @@ currently in use just run :func:`nrefocus.get_ndarray_backend()`.
     the example below, otherwise you will run into warnings or errors.
 
     To summarise:
-        - 	``'numpy'`` (default) backend works as expected with the
-            :class:`.RefocusNumpy` and :class:`.RefocusPyFFTW` classes.
-        - 	``'cupy'`` backend works as expected with the :class:`.RefocusCupy`
-            and :class:`.RefocusNumpy` classes. This is because NumPy is
-            `quite clever <https://numpy.org/doc/stable/user/basics.interoperability.html#example-cupy-arrays>`_.
-            The :class:`.Refocus interfacePyFFTW` class will raise an Error if used
-            with the ``'cupy'`` backend.
+        - 	``'numpy'`` (default) backend works as expected with the :class:`.RefocusNumpy` and :class:`.RefocusPyFFTW` classes.
+        - 	``'cupy'`` backend works as expected with the :class:`.RefocusCupy` and :class:`.RefocusNumpy` classes. This is because NumPy is `quite clever <https://numpy.org/doc/stable/user/basics.interoperability.html#example-cupy-arrays>`_. The :class:`.Refocus interfacePyFFTW` class will raise an Error if used with the ``'cupy'`` backend.
 
 
 .. code-block:: python

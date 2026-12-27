@@ -177,7 +177,10 @@ class Refocus(ABC):
             Region of interest for which the metric will be minimized.
             The axes below use the numpy indexing order.
             Options are:
-            list or tuple or numpy indexing array (old behaviour):
+            boolean array with the same shape as the field:
+                True selects a sample. Gradient metrics compute derivatives
+                on the full field before selecting the masked samples.
+            list or tuple of coordinates:
                 [axis_0_start, axis_1_start, axis_0_end, axis_1_end]
                 None can be used if no slicing is desired eg.:
                 [None, None, axis_0_end, axis_1_end]

@@ -30,7 +30,7 @@ def autofocus(field, nm, res, ival, roi=None,
         Size of wavelength in pixels.
     ival: tuple of floats
         Approximate interval to search for optimal focus in px.
-    roi: rectangular region of interest (x1, y1, x2, y2)
+    roi: rectangle (x1, y1, x2, y2) or boolean mask matching the field
         Region of interest of `field` for which the metric will be
         minimized. If not given, the entire `field` will be used.
     metric: str
@@ -121,7 +121,7 @@ def autofocus_stack(fieldstack, nm, res, ival, roi=None,
         Size of wavelength in pixels.
     ival: tuple of floats
         Approximate interval to search for optimal focus in px.
-    roi: rectangular region of interest (x1, y1, x2, y2)
+    roi: rectangle (x1, y1, x2, y2) or boolean mask matching each field
         Region of interest of `field` for which the metric will be
         minimized. If not given, the entire `field` will be used.
     metric: str

@@ -1,8 +1,17 @@
 import numbers
 
+import numpy as np
+
+from ._ndarray_backend import xp
+
 
 class ROIValueError(ValueError):
     pass
+
+
+def is_mask(roi):
+    """Return whether the ROI selects individual samples by a boolean mask."""
+    return isinstance(roi, (np.ndarray, xp.ndarray)) and roi.dtype == bool
 
 
 def parse_roi(roi):
@@ -14,7 +23,9 @@ def parse_roi(roi):
         Region of interest for which the metric will be minimized.
         The axes below use the numpy indexing order.
         Options are:
-        list or tuple or numpy indexing array (old behaviour):
+        boolean array with the same shape as the field:
+            True selects a sample. Select at least one sample.
+        list or tuple of coordinates:
             [axis_0_start, axis_1_start, axis_0_end, axis_1_end]
             None can be used if no slicing is desired eg.:
             [None, None, axis_0_end, axis_1_end]
@@ -26,9 +37,14 @@ def parse_roi(roi):
 
     Returns
     -------
-    roi : slices
+    roi : slice, tuple of slices, boolean array or None
 
     """
+    if is_mask(roi):
+        if not roi.ndim or not roi.any():
+            raise ROIValueError("A mask must select at least one sample")
+        return xp.asarray(roi)
+
     err_descr = f"Unexpected value for `roi`: '{roi}'"
 
     if roi is None:
